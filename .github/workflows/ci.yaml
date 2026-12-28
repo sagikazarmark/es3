@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  BUN_VERSION: 1.5.0
+  WASM_BINDGEN_VERSION: 0.2.131
+
 jobs:
   build:
     name: Build
@@ -24,9 +28,9 @@ jobs:
         run: rustup target add wasm32-unknown-unknown
 
       - name: Install Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.3.13
+          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Install web dependencies
         run: bun install --frozen-lockfile
@@ -54,12 +58,12 @@ jobs:
         run: rustup target add wasm32-unknown-unknown
 
       - name: Install wasm test runner
-        run: cargo install wasm-bindgen-cli --version 0.2.122 --locked
+        run: cargo install wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --locked
 
       - name: Install Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.3.13
+          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Install web dependencies
         run: bun install --frozen-lockfile
@@ -86,9 +90,9 @@ jobs:
         uses: ./.github/actions/rust/
 
       - name: Install Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.3.13
+          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Install web dependencies
         run: bun install --frozen-lockfile
@@ -113,9 +117,9 @@ jobs:
         uses: ./.github/actions/rust/
 
       - name: Install Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.3.13
+          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Install web dependencies
         run: bun install --frozen-lockfile
@@ -195,18 +199,18 @@ jobs:
         run: rustup target add wasm32-unknown-unknown
 
       - name: Install wasm optimizer
-        run: cargo install wasm-bindgen-cli --version 0.2.122 --locked
+        run: cargo install wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --locked
 
       - name: Install Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.3.13
+          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Install web dependencies
         run: bun install --frozen-lockfile
 
       - name: Install Dioxus CLI
-        run: cargo install dioxus-cli --version 0.7.9 --locked
+        run: cargo install dioxus-cli --version 0.7.12 --locked
 
       - name: Configure Pages
         id: pages
@@ -219,7 +223,7 @@ jobs:
         run: dx bundle --web --release --base-path "${{ steps.pages.outputs.base_path }}/"
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: crates/es3-web/dist/public
 
