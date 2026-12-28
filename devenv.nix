@@ -16,7 +16,7 @@
       cargo-release
       cargo-watch
       dioxus-cli
-      (callPackage ./nix/wasm-bindgen-cli.nix { version = "0.2.122"; })
+      (callPackage ./nix/wasm-bindgen-cli.nix { })
     ]
     ++ lib.optionals stdenv.isLinux [
       pkg-config
