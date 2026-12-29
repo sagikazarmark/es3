@@ -1,74 +1,131 @@
 # es3
 
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/sagikazarmark/es3/ci.yaml?style=flat-square)](https://github.com/sagikazarmark/es3/actions/workflows/ci.yaml)
+[![CI](https://img.shields.io/github/actions/workflow/status/sagikazarmark/es3/ci.yaml?style=flat-square&label=CI)](https://github.com/sagikazarmark/es3/actions/workflows/ci.yaml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/sagikazarmark/es3/badge?style=flat-square)](https://securityscorecards.dev/viewer/?uri=github.com/sagikazarmark/es3)
 [![crates.io](https://img.shields.io/crates/v/es3?style=flat-square)](https://crates.io/crates/es3)
 [![docs.rs](https://img.shields.io/docsrs/es3?style=flat-square)](https://docs.rs/es3)
+[![Rust version](https://img.shields.io/crates/msrv/es3?style=flat-square)](https://crates.io/crates/es3)
 
-**ES3 dossier tools for Rust.**
+**Inspect ES3 dossiers, extract embedded documents, and verify XML signatures.**
+
+An ES3 dossier is an XML file that bundles documents with metadata, signatures,
+and timestamps. Use the `es3` command to work with files, or integrate the
+Rust library into your application. The browser app lets you inspect and
+download documents locally. Signature verification requires a native build.
+
+[Web app source](crates/es3-web/) · [CLI guide](crates/es3-cli/) · [API reference](https://docs.rs/es3)
 
 ## Features
 
-- **Typed ES3 dossier parsing** from existing dossier XML.
-- **Embedded document inspection** with title, MIME type, size, transforms, signatures, timestamps, and extraction capability.
-- **Document extraction** for supported payload transforms through the library, CLI, and app.
-- **Verification reporting** for dossier structure and XMLDSIG signatures through Bergshamra-backed verification.
-- **Explicit trust inputs** for pinned-certificate and trusted-anchor checks when callers provide them.
+- 📋 **Document inventory** — See titles, MIME types, sizes, and extraction availability before writing files.
+- 📂 **Selective extraction** — Retrieve a document by index or exact title, or unpack a whole dossier.
+- 🧾 **Structured reports** — Read findings in the terminal or use JSON in scripts.
+- 🔏 **Signature verification** — Check XML signatures on the dossier, its documents, or both.
+- 🔐 **Signer trust** — Pin a signer certificate or supply a trust anchor for offline checks.
 
-## Install
+## Crates
 
-Install the command line interface from crates.io:
+| Crate | Description | Version | Documentation |
+|---|---|---|---|
+| [`es3`](crates/es3/) | Parse, extract, and verify dossiers in Rust | [![crates.io](https://img.shields.io/crates/v/es3?style=flat-square)](https://crates.io/crates/es3) | [![docs.rs](https://img.shields.io/docsrs/es3?style=flat-square)](https://docs.rs/es3) |
+| [`es3-cli`](crates/es3-cli/) | Install the `es3` command | [![crates.io](https://img.shields.io/crates/v/es3-cli?style=flat-square)](https://crates.io/crates/es3-cli) | [CLI guide](crates/es3-cli/README.md) |
+
+## Quick start
+
+Use Rust 1.92 or later with Cargo. Save the [sample dossier](https://raw.githubusercontent.com/sagikazarmark/es3/main/crates/es3/tests/fixtures/vendor/generated/es3-multi-document-profiles.es3)
+as `dossier.es3` in your working directory.
+
+### Command line
+
+Install the CLI and list the embedded documents:
 
 ```bash
-cargo install es3-cli
-```
-
-The installed binary is named `es3`.
-
-## Command Line
-
-List embedded dossier documents:
-
-```bash
+cargo install es3-cli --locked
 es3 list dossier.es3
 ```
 
-Extract all extractable embedded documents:
+The sample lists three documents. Extract the second one using its zero-based
+index:
 
 ```bash
-es3 extract dossier.es3 --output extracted
+es3 extract dossier.es3 --output extracted --index 1
 ```
 
-Extract a single embedded document by zero-based index or exact title:
+The command prints the path of the file it wrote. Open it to see `{"ok":true}`.
+See the [CLI guide](crates/es3-cli/README.md) for extraction by title, batch
+extraction, and verification.
+
+### Rust library
+
+In a Rust binary project, add the library:
 
 ```bash
-es3 extract dossier.es3 --output extracted --index 0
-es3 extract dossier.es3 --output extracted --title "document.pdf"
+cargo add es3
 ```
 
-Verify dossier structure and signatures:
+Put `dossier.es3` next to `Cargo.toml` and read the same document into memory
+in `src/main.rs`:
+
+```rust
+use es3::Dossier;
+use std::fs::File;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let dossier = Dossier::from_reader(File::open("dossier.es3")?)?;
+    let document = dossier.extract_document_by_title("metadata.json")?;
+    print!("{}", std::str::from_utf8(&document.bytes)?);
+    Ok(())
+}
+```
+
+Run the program to print `{"ok":true}`:
 
 ```bash
-es3 verify dossier.es3
+cargo run
 ```
 
-## Library
+For dossiers with unknown titles, [list the entries first](crates/es3/README.md#quick-start).
 
-This repository currently provides the `es3` crate as the parse/extract-only core library.
+## Examples
 
-It exposes typed dossier documents, extraction capability, extraction results, structural reports,
-and verification reports. File IO belongs to applications such as the CLI or web app.
+Run the [Dioxus web app](crates/es3-web/) from the repository root with
+[devenv](https://devenv.sh/):
 
-## Web App
+```bash
+devenv up web:serve
+```
 
-The `es3-web` crate contains the Dioxus browser app. It shares the same core `es3` parsing and extraction model as the CLI.
+Open the address printed by the server (port `8080` by default). Choose
+`dossier.es3` to inspect the entries and download individual documents.
+To serve a static copy instead, [build the web app with Nix](docs/releasing.md#reproducible-builds).
+
+## Security considerations
+
+Listing or extracting documents does not verify signatures. To check a signed
+dossier and its embedded documents, run:
+
+```bash
+es3 verify dossier.es3 --json
+```
+
+Inspect `validation` in the report. For the unsigned sample, `structural` is
+`Passed` but `cryptographic` and `trust` are `NotChecked`. Signer trust requires a
+certificate you supply independently via `--pinned-cert` or `--trusted-anchor`.
+Verification does not establish revocation status, timestamp validity, or legal
+validity.
+
+## Limitations
+
+You can extract Base64 payloads, including single-file ZIP archives. Encrypted
+documents appear in the listing but cannot be decrypted. In a mixed dossier,
+select an unencrypted document by index or title.
 
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
 

@@ -1,65 +1,56 @@
 [package]
 name = "es3-web"
-description = "Dioxus ES3 dossier extractor for web"
 version.workspace = true
+description = "Inspect ES3 dossiers and extract embedded documents in the browser"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
-readme.workspace = true
-keywords.workspace = true
-categories.workspace = true
 publish = false
-
-[lib]
-name = "es3_web"
-path = "src/lib.rs"
-
-[[bin]]
-name = "es3-web"
-path = "src/main.rs"
 
 [features]
 default = ["web"]
-web = ["dioxus/web"]
 devtools = ["dioxus/devtools"]
+web = ["dioxus/web"]
 
 [dependencies]
 es3 = { workspace = true }
 
 dioxus = { version = "0.7.10", default-features = false, features = [
-  "asset",
-  "document",
-  "hooks",
-  "html",
-  "launch",
-  "macro",
-  "signals",
+    "asset",
+    "document",
+    "hooks",
+    "html",
+    "launch",
+    "macro",
+    "signals",
 ] }
 dioxus-i18n = "0.6.0"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # Dioxus web history code is checked on native targets when the web feature is active.
-web-sys = { version = "0.3.107", features = ["Location"] }
+web-sys = { workspace = true, features = ["Location"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3.107"
 wasm-bindgen = "0.2.130"
-web-sys = { version = "0.3.107", features = [
-  "Blob",
-  "CssStyleDeclaration",
-  "Document",
-  "Element",
-  "HtmlAnchorElement",
-  "HtmlElement",
-  "Location",
-  "Node",
-  "Storage",
-  "Url",
-  "Window",
+web-sys = { workspace = true, features = [
+    "Blob",
+    "CssStyleDeclaration",
+    "Document",
+    "Element",
+    "HtmlAnchorElement",
+    "HtmlElement",
+    "Location",
+    "Node",
+    "Storage",
+    "Url",
+    "Window",
 ] }
 
 [dev-dependencies]
 dioxus-ssr = "0.7.10"
 tempfile = { workspace = true }
+
+[lints]
+workspace = true
