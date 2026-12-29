@@ -52,5 +52,14 @@ web-sys = { workspace = true, features = [
 dioxus-ssr = "0.7.10"
 tempfile = { workspace = true }
 
+# The Nix CLI build includes this manifest without src/, so Cargo cannot discover these targets.
+[lib]
+name = "es3_web"
+path = "src/lib.rs"
+
+[[bin]]
+name = "es3-web"
+path = "src/main.rs"
+
 [lints]
 workspace = true
