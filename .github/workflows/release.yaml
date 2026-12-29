@@ -136,6 +136,7 @@ jobs:
           token: ${{ steps.auth.outputs.token }}
 
   artifacts:
+    name: Artifacts
     needs: prepare
     uses: ./.github/workflows/artifacts.yaml
     with:
