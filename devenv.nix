@@ -1,52 +1,86 @@
 {
-  pkgs,
-  lib,
+  config,
   inputs,
+  lib,
+  pkgs,
   ...
 }:
 
-{
-  packages =
-    with pkgs;
-    [
-      lld
-      cargo-audit
-      cargo-deny
-      cargo-dist
-      cargo-release
-      cargo-watch
-      dioxus-cli
-      (callPackage ./nix/wasm-bindgen-cli.nix { })
-    ]
-    ++ lib.optionals stdenv.isLinux [
-      pkg-config
-      glib
-      gtk3
-      webkitgtk_4_1
-    ];
+let
+  cwd = "${config.git.root}/crates/es3-web";
+  port = toString config.processes."web:serve".ports.http.value;
 
-  overlays = [
-    (
-      final: prev:
-      let
-        pkgs = inputs.nixpkgsUnstable.legacyPackages.${final.stdenv.system};
-      in
-      {
-        dioxus-cli = pkgs.dioxus-cli;
-      }
-    )
+  inherit (inputs.es3.packages.${pkgs.stdenv.hostPlatform.system}) es3;
+  releaseTargets = with inputs.portable-rust.lib.targets; [
+    aarch64-darwin
+    aarch64-linux-glibc
+    x86_64-linux-glibc
+    x86_64-linux-musl
+  ];
+in
+{
+  imports = [ inputs.dioxus.devenvModules.default ];
+
+  packages = with pkgs; [
+    just
+    cargo-audit
+    cargo-deny
+    cargo-release
+    cargo-watch
   ];
 
-  languages = {
-    rust = {
-      enable = true;
-      channel = "stable";
-      targets = [ "wasm32-unknown-unknown" ];
-    };
+  languages.rust = {
+    enable = true;
+    channel = "stable";
+    lld.enable = true;
+  };
 
-    javascript = {
-      enable = true;
-      bun.enable = true;
+  languages.javascript = {
+    enable = true;
+    npm.enable = true;
+  };
+
+  dioxus = {
+    enable = true;
+    web.enable = true;
+    lockFile = ./Cargo.lock;
+  };
+
+  tasks."web:assets" = {
+    inherit cwd;
+    description = "Install web dependencies and build the stylesheet";
+    exec = "just build-assets";
+  };
+
+  processes."web:assets" = {
+    inherit cwd;
+    after = [ "web:assets" ];
+    exec = "just watch-assets";
+  };
+
+  processes."web:serve" = {
+    inherit cwd;
+    after = [ "devenv:processes:web:assets@started" ];
+    ports.http.allocate = 8080;
+    exec = "just serve --port ${port}";
+    # dx returns HTTP 200 with a placeholder while compiling the client.
+    ready = {
+      exec = "${pkgs.curl}/bin/curl -fsS -H 'Accept: text/html' http://127.0.0.1:${port}/ | grep -Fq 'es3-web.js'";
+      period = 1;
+    };
+  };
+
+  outputs.release = inputs.extras.lib.mkReleaseArtifacts pkgs {
+    inherit (es3) version;
+    name = es3.pname;
+    binaries = lib.genAttrs' releaseTargets (target: {
+      name = target.rustTarget;
+      value = es3.override { inherit target; };
+    });
+    archive.extraFiles = {
+      LICENSE-APACHE = ./LICENSE-APACHE;
+      LICENSE-MIT = ./LICENSE-MIT;
+      "README.md" = ./README.md;
     };
   };
 }

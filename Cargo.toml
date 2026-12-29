@@ -20,13 +20,10 @@ es3 = { path = "crates/es3", version = "0.2.0" }
 tempfile = "3.27.0"
 
 [workspace.metadata.release]
-sign-commit = true
-sign-tag = true
+release = false
 shared-version = true
+consolidate-commits = true
+allow-branch = ["main"]
+pre-release-commit-message = "chore: release v{{version}}"
 tag-message = "Release {{version}}"
 tag-name = "v{{version}}"
-
-# The profile that 'dist' will build with
-[profile.dist]
-inherits = "release"
-lto = "thin"

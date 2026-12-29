@@ -24,3 +24,6 @@ zip = { version = "9.10.1", default-features = false, features = ["deflate-flate
 bergshamra-core = "0.12.3"
 bergshamra-dsig = "0.12.3"
 bergshamra-keys = "0.12.3"
+
+[package.metadata.release]
+release = true

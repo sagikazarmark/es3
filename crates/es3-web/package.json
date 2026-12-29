@@ -2,13 +2,11 @@
   "name": "es3-web",
   "private": true,
   "type": "module",
-  "scripts": {
-    "css": "tailwindcss -i ./input.css -o ./assets/tailwind.css",
-    "css:watch": "tailwindcss -i ./input.css -o ./assets/tailwind.css --watch"
-  },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",
+    "cf": "1.4.0",
     "daisyui": "5.8.3",
-    "tailwindcss": "4.3.5"
+    "tailwindcss": "4.3.5",
+    "wrangler": "4.177.0"
   }
 }
