@@ -1,32 +1,35 @@
 [workspace]
+resolver = "3"
 members = ["crates/*"]
-resolver = "2"
 
 [workspace.package]
 version = "0.2.0"
-description = "ES3 dossier tools with XMLDSIG verification"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/sagikazarmark/es3"
-homepage = "https://github.com/sagikazarmark/es3"
-readme = "README.md"
 keywords = ["es3", "dossier", "xmldsig", "xml", "extraction"]
-categories = ["parser-implementations", "cryptography", "command-line-utilities"]
 
 [workspace.dependencies]
 es3 = { path = "crates/es3", version = "0.2.0" }
 
 tempfile = "3.27.0"
+web-sys = "0.3.107"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
 
 [workspace.metadata.release]
-sign-commit = true
-sign-tag = true
+release = false
 shared-version = true
+consolidate-commits = true
+allow-branch = ["main"]
+pre-release-commit-message = "chore: release v{{version}}"
 tag-message = "Release {{version}}"
 tag-name = "v{{version}}"
-
-# The profile that 'dist' will build with
-[profile.dist]
-inherits = "release"
-lto = "thin"

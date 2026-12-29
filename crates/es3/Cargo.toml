@@ -1,15 +1,13 @@
 [package]
 name = "es3"
-description = "Library for parsing, extracting, and verifying ES3 dossier files"
 version.workspace = true
+description = "Parse ES3 dossiers, extract embedded documents, and verify XML signatures"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
-readme.workspace = true
 keywords.workspace = true
-categories.workspace = true
+categories = ["parser-implementations", "cryptography"]
 
 [dependencies]
 base64 = "0.23.1"
@@ -18,9 +16,17 @@ serde = { version = "1.0.230", features = ["derive"] }
 sha2 = "0.11.3"
 thiserror = "2.0.27"
 x509-cert = "0.3.2"
-zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip = { version = "9.10.1", default-features = false, features = [
+    "deflate-flate2-zlib-rs",
+] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 bergshamra-core = "0.12.3"
 bergshamra-dsig = "0.12.3"
 bergshamra-keys = "0.12.3"
+
+[lints]
+workspace = true
+
+[package.metadata.release]
+release = true

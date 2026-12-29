@@ -1,19 +1,13 @@
 [package]
 name = "es3-cli"
-description = "Command line interface for ES3 dossier files"
 version.workspace = true
+description = "List, extract, and verify ES3 dossier contents from the command line"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
-readme.workspace = true
 keywords.workspace = true
-categories.workspace = true
-
-[[bin]]
-name = "es3"
-path = "src/main.rs"
+categories = ["command-line-utilities", "cryptography"]
 
 [dependencies]
 es3 = { workspace = true }
@@ -25,3 +19,13 @@ serde_json = "1.0.157"
 assert_cmd = "2.2.2"
 predicates = "3.1.4"
 tempfile = { workspace = true }
+
+[[bin]]
+name = "es3"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[package.metadata.release]
+release = true

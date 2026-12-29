@@ -8,9 +8,9 @@ on:
 permissions:
   contents: read
 
-env:
-  BUN_VERSION: 1.5.0
-  WASM_BINDGEN_VERSION: 0.2.131
+defaults:
+  run:
+    shell: devenv shell -- bash -eo pipefail {0}
 
 jobs:
   build:
@@ -18,215 +18,107 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - &checkout
+        name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Rust
-        uses: ./.github/actions/rust/
-
-      - name: Install wasm target
-        run: rustup target add wasm32-unknown-unknown
-
-      - name: Install Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: ${{ env.BUN_VERSION }}
+          persist-credentials: false
 
-      - name: Install web dependencies
-        run: bun install --frozen-lockfile
-        working-directory: crates/es3-web
+      - &devenv
+        name: Set up devenv
+        uses: sagikazarmark/setup-devenv@e37feb35a23781b60257c52d6ecdffb1dfbd3247 # v0.5.0
 
-      - name: Build CSS
-        run: bun run css
-        working-directory: crates/es3-web
+      - &rust-cache
+        name: Set up Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cmd-format: devenv shell -- {0}
 
       - name: Build
-        run: cargo build --workspace --all-targets
+        run: just build
 
   test:
     name: Test
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Rust
-        uses: ./.github/actions/rust/
-
-      - name: Install wasm target
-        run: rustup target add wasm32-unknown-unknown
-
-      - name: Install wasm test runner
-        run: cargo install wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --locked
-
-      - name: Install Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Install web dependencies
-        run: bun install --frozen-lockfile
-        working-directory: crates/es3-web
-
-      - name: Build CSS
-        run: bun run css
-        working-directory: crates/es3-web
+      - *checkout
+      - *devenv
+      - *rust-cache
 
       - name: Run tests
-        run: cargo test --workspace --all-targets
+        run: just test
 
   docs:
     name: Docs
     runs-on: ubuntu-latest
-    env:
-      RUSTDOCFLAGS: -D warnings
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Rust
-        uses: ./.github/actions/rust/
-
-      - name: Install Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Install web dependencies
-        run: bun install --frozen-lockfile
-        working-directory: crates/es3-web
-
-      - name: Build CSS
-        run: bun run css
-        working-directory: crates/es3-web
+      - *checkout
+      - *devenv
+      - *rust-cache
 
       - name: Build documentation
-        run: cargo doc --workspace --no-deps
+        run: just doc
 
   lint:
     name: Lint
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Rust
-        uses: ./.github/actions/rust/
-
-      - name: Install Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Install web dependencies
-        run: bun install --frozen-lockfile
-        working-directory: crates/es3-web
-
-      - name: Build CSS
-        run: bun run css
-        working-directory: crates/es3-web
+      - *checkout
+      - *devenv
+      - *rust-cache
 
       - name: Run fmt
-        run: cargo fmt -- --check
+        run: just fmt
 
       - name: Run clippy
-        run: cargo clippy --workspace --all-targets
+        run: just clippy
 
   audit:
     name: Audit
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Rust
-        uses: ./.github/actions/rust/
-
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
+      - *checkout
+      - *devenv
 
       - name: Run cargo audit
-        run: cargo audit
+        run: just audit
 
   deny:
     name: Deny
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Rust
-        uses: ./.github/actions/rust/
-
-      - name: Install cargo-deny
-        run: cargo install cargo-deny --locked
+      - *checkout
+      - *devenv
 
       - name: Run cargo deny
-        run: cargo deny check
+        run: just deny
 
-  deploy-web:
-    name: Deploy web app
-    runs-on: ubuntu-latest
-    needs: [build, test, docs, lint, audit, deny]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  artifacts:
+    name: Artifacts
+    uses: ./.github/workflows/artifacts.yaml
+
+  preview:
+    name: Deploy
+    needs: [build, test, docs, lint, audit, deny, artifacts]
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.user.type != 'Bot' &&
+       !endsWith(github.actor, '[bot]'))
     permissions:
       contents: read
-      pages: write
+      pull-requests: write
       id-token: write
     concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    defaults:
-      run:
-        working-directory: crates/es3-web
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Rust
-        uses: ./.github/actions/rust/
-
-      - name: Install wasm target
-        run: rustup target add wasm32-unknown-unknown
-
-      - name: Install wasm optimizer
-        run: cargo install wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --locked
-
-      - name: Install Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Install web dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Install Dioxus CLI
-        run: cargo install dioxus-cli --version 0.7.12 --locked
-
-      - name: Configure Pages
-        id: pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-
-      - name: Build CSS
-        run: bun run css
-
-      - name: Bundle web app
-        run: dx bundle --web --release --base-path "${{ steps.pages.outputs.base_path }}/"
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with:
-          path: crates/es3-web/dist/public
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      group: deploy-preview-${{ github.event.pull_request.number || 'main' }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/deploy.yaml
+    with:
+      target: preview
+      sha: ${{ github.sha }}

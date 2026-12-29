@@ -1,0 +1,34 @@
+set lazy
+set default-list
+set ignore-comments
+
+# Install locked web dependencies, including the Cloudflare CLI and Wrangler.
+install:
+    npm ci --ignore-scripts --no-audit --no-fund
+
+# Install locked dependencies and build the stylesheet.
+build-assets: install css
+
+[private]
+css:
+    node_modules/.bin/tailwindcss -i style.css -o assets/style.css --minify
+
+# Rebuild the stylesheet when CSS or RSX classes change.
+watch-assets:
+    node_modules/.bin/tailwindcss -i style.css -o assets/style.css --watch=always
+
+# Serve the web app with Dioxus.
+[positional-arguments]
+serve *args:
+    dx serve --locked --web --interactive false --open false "$@"
+
+# Deploy the local Nix web build to Cloudflare Workers.
+[positional-arguments]
+deploy *args: install
+    @test -s ../../result/public/index.html
+    # Wrangler copies directory permissions, so give it a writable copy.
+    rm -rf dist/public
+    mkdir -p dist
+    cp -R ../../result/public dist/public
+    chmod -R u+w dist/public
+    node_modules/.bin/cf deploy "$@"

@@ -11,3 +11,7 @@ devenv.local.yaml
 
 # Rust build output
 target/
+
+# Nix
+/result
+/result-*

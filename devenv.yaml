@@ -1,11 +1,19 @@
 # yaml-language-server: $schema=https://devenv.sh/devenv.schema.json
 inputs:
+  es3:
+    url: path:.
   nixpkgs:
-    url: github:cachix/devenv-nixpkgs/rolling
-  nixpkgsUnstable:
-    url: github:nixos/nixpkgs/nixpkgs-unstable
+    follows: es3/nixpkgs
   rust-overlay:
-    url: github:oxalica/rust-overlay
+    follows: es3/rust-overlay
+  dioxus:
+    follows: es3/dioxus
+  portable-rust:
+    follows: es3/portable-rust
+  extras:
+    url: github:sagikazarmark/devenv-extras
     inputs:
       nixpkgs:
         follows: nixpkgs
+  nixpkgs-multiverse:
+    url: github:fzakaria/nixpkgs-multiverse
