@@ -100,9 +100,11 @@ jobs:
         run: just deny
 
   artifacts:
+    name: Artifacts
     uses: ./.github/workflows/artifacts.yaml
 
   preview:
+    name: Deploy
     needs: [build, test, docs, lint, audit, deny, artifacts]
     if: >-
       github.event_name == 'push' ||

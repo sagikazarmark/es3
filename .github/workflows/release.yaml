@@ -163,7 +163,8 @@ jobs:
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: gh release create "$TAG" --verify-tag --generate-notes --prerelease="$PRERELEASE" assets/*.tar.gz
 
-  deploy-production:
+  deploy:
+    name: Deploy
     needs: [version, prepare, release]
     if: needs.version.outputs.prerelease == 'false'
     permissions:
