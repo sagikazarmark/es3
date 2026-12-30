@@ -1,41 +1,25 @@
 {
   lib,
   projectArgs,
-  importNpmLock,
-  nodejs,
-  just,
+  callPackage,
   buildDioxusBundle,
 }:
 
+let
+  assets = callPackage ./assets.nix { };
+in
 buildDioxusBundle (projectArgs {
   root = ./.;
   workspace = ../..;
   src = import ../../nix/source.nix {
     inherit lib;
-    files = [
-      ./src
-      ./style.css
-      ./justfile
-      ./package.json
-    ];
+    files = [ ./src ];
   };
   cargoRoot = ".";
   buildAndTestSubdir = "crates/es3-web";
   fullstack = false;
-  preBuild =
-    let
-      modules = importNpmLock.buildNodeModules {
-        inherit nodejs;
-
-        npmRoot = ./.;
-        derivationArgs.npmFlags = [ "--ignore-scripts" ];
-      };
-    in
-    ''
-      (
-        cd crates/es3-web
-        ln -s ${modules}/node_modules node_modules
-        ${lib.getExe just} css
-      )
-    '';
+  # asset! rejects symlinks that resolve outside the crate.
+  preBuild = ''
+    cp -R ${assets} crates/es3-web/assets
+  '';
 })
