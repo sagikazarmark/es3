@@ -25,6 +25,8 @@ in
 {
   imports = [ inputs.dioxus.devenvModules.default ];
 
+  cachix.pull = [ "sagikazarmark-ci" ];
+
   packages = with pkgs; [
     just
     cargo-audit
