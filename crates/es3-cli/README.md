@@ -37,6 +37,12 @@ Batch extraction fails if any document is encrypted. Use a selector to
 extract an unencrypted entry instead. Existing files are protected unless
 you pass `--overwrite`.
 
+The `ORIGIN` column identifies documents attached to a signature comment
+as `signature[N].comment` (zero-based signature position in the XML).
+These entries follow the main documents and are included in batch extraction.
+`list --json` includes `signature_comment` only on attachments. To see warnings
+about skipped empty document placeholders, run `verify --structure-only`.
+
 ## Verification
 
 `es3 verify` checks the structure and looks for signatures on both the

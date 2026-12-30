@@ -2,6 +2,8 @@
 pub struct DocumentRow {
     pub index: usize,
     pub title: String,
+    pub signature_comment_index: Option<usize>,
+    pub nested_dossier: bool,
     pub filename: String,
     pub mime_type: String,
     pub source_size: u64,

@@ -108,6 +108,17 @@ fn from_bytes_rejects_non_utf8_input() {
 }
 
 #[test]
+fn oversized_input_stops_after_one_extra_byte() {
+    use std::io::Read;
+    let mut reader = std::io::repeat(b' ').take(es3::MAX_INPUT_SIZE as u64 + 100);
+    assert!(matches!(
+        Dossier::from_reader(&mut reader),
+        Err(es3::Error::InputTooLarge { .. })
+    ));
+    assert_eq!(reader.limit(), 99);
+}
+
+#[test]
 fn from_reader_reports_path_free_read_errors() {
     struct BrokenReader;
 

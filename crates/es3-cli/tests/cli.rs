@@ -336,6 +336,70 @@ fn verify_json_reports_structural_errors_without_runtime_stderr() {
 }
 
 #[test]
+fn batch_extraction_resolves_names_after_extension_normalization() {
+    let dir = tempdir().unwrap();
+    let input = dir.path().join("collision.es3");
+    let xml = include_str!("../../es3/tests/fixtures/openszigno/created.es3")
+        .replace("note.txt", "hello");
+    std::fs::write(&input, xml).unwrap();
+    Command::cargo_bin("es3")
+        .unwrap()
+        .arg("extract")
+        .arg(&input)
+        .arg("--output")
+        .arg(dir.path())
+        .assert()
+        .success();
+    assert_eq!(
+        std::fs::read(dir.path().join("hello.txt")).unwrap(),
+        include_bytes!("../../es3/tests/fixtures/openszigno/create/hello.txt")
+    );
+    assert_eq!(
+        std::fs::read(dir.path().join("hello-2.txt")).unwrap(),
+        include_bytes!("../../es3/tests/fixtures/openszigno/create/note.txt")
+    );
+}
+
+#[test]
+fn list_verify_and_extract_use_the_declared_input_encoding() {
+    let dir = tempdir().unwrap();
+    let input = dir.path().join("latin2.es3");
+    let mut bytes = b"<?xml version='1.0' encoding='ISO-8859-2'?>".to_vec();
+    bytes.extend(
+        sample_xml()
+            .replace("Invoice", "T~.TXT")
+            .bytes()
+            .map(|b| if b == b'~' { 0xfb } else { b }),
+    );
+    std::fs::write(&input, bytes).unwrap();
+    Command::cargo_bin("es3")
+        .unwrap()
+        .args(["list", "--json"])
+        .arg(&input)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Tű.TXT"));
+    Command::cargo_bin("es3")
+        .unwrap()
+        .args(["verify", "--structure-only"])
+        .arg(&input)
+        .assert()
+        .success();
+    Command::cargo_bin("es3")
+        .unwrap()
+        .arg("extract")
+        .arg(&input)
+        .arg("--output")
+        .arg(dir.path())
+        .assert()
+        .success();
+    assert_eq!(
+        std::fs::read(dir.path().join("Tű.TXT")).unwrap(),
+        b"Hello world"
+    );
+}
+
+#[test]
 fn verify_reports_invalid_utf8_as_read_error() {
     let dir = tempdir().unwrap();
     let input = dir.path().join("invalid.es3");

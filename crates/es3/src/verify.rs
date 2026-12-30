@@ -89,10 +89,10 @@ impl ParsedDossier {
         report_from_parsed_dossier(self)
     }
 
-    pub fn validate(&self) -> std::result::Result<(), DossierValidationError> {
+    pub fn validate(&self) -> std::result::Result<StructureReport, DossierValidationError> {
         let report = self.structure_report();
         if report.is_ok() {
-            Ok(())
+            Ok(report)
         } else {
             Err(DossierValidationError::from_report(report))
         }
@@ -400,18 +400,6 @@ pub fn verify_str(xml: &str, options: VerificationOptions) -> VerificationReport
         }
     };
 
-    let structure = parsed.structure_report();
-    if !structure.is_ok() {
-        return VerificationReport {
-            validation: ValidationLayers {
-                structural: ValidationLayerStatus::Failed,
-                ..ValidationLayers::default()
-            },
-            structure,
-            signatures: None,
-        };
-    }
-
     match crate::Dossier::try_from(parsed) {
         Ok(dossier) => dossier.verify(options),
         Err(error) => VerificationReport {
@@ -423,31 +411,6 @@ pub fn verify_str(xml: &str, options: VerificationOptions) -> VerificationReport
             signatures: None,
         },
     }
-}
-
-pub(crate) fn verify_parsed_dossier(dossier: &crate::Dossier) -> StructureReport {
-    let mut report = StructureReport {
-        document_count: dossier.documents.len(),
-        document_signature_count: dossier
-            .documents
-            .iter()
-            .map(|document| document.entry.signature_count())
-            .sum(),
-        document_timestamp_count: dossier
-            .documents
-            .iter()
-            .map(|document| document.entry.timestamp_count())
-            .sum(),
-        dossier_signature_count: dossier.dossier_signature_count,
-        dossier_timestamp_count: dossier.dossier_timestamp_count,
-        ..StructureReport::default()
-    };
-
-    for document in &dossier.documents {
-        report_validation_messages(&mut report, &document.structural_warnings);
-    }
-
-    report
 }
 
 fn report_from_parsed_dossier(parsed: &ParsedDossier) -> StructureReport {

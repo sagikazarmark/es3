@@ -1,4 +1,4 @@
-use es3::{DocumentEntry, Dossier, StructureReport, Transform, VerificationOptions};
+use es3::{DocumentEntry, Dossier, StructureReport, Transform};
 
 use crate::model::{DocumentRow, DownloadFile};
 
@@ -41,9 +41,9 @@ pub fn load_decision(current_generation: usize, generation: usize) -> LoadDecisi
     }
 }
 
-pub fn parse_file(file_name: String, xml: &str) -> Result<LoadedDossier, String> {
-    let report = es3::verify_str(xml, VerificationOptions::without_signatures()).structure;
-    let dossier = xml.parse::<Dossier>().map_err(|error| error.to_string())?;
+pub fn parse_file(file_name: String, bytes: impl AsRef<[u8]>) -> Result<LoadedDossier, String> {
+    let dossier = Dossier::from_bytes(bytes.as_ref()).map_err(|error| error.to_string())?;
+    let report = dossier.verify_structure();
     let rows = document_rows(&dossier);
 
     Ok(LoadedDossier {
@@ -144,6 +144,10 @@ fn row_from_entry(entry: &DocumentEntry) -> DocumentRow {
     DocumentRow {
         index: entry.index(),
         title: entry.title().to_owned(),
+        signature_comment_index: entry
+            .signature_comment()
+            .map(|comment| comment.signature_index),
+        nested_dossier: entry.is_nested_dossier(),
         filename: entry.suggested_filename(),
         mime_type: entry.mime_type().to_string(),
         source_size: entry.source_size(),

@@ -1776,6 +1776,7 @@ dependencies = [
  "bergshamra-core",
  "bergshamra-dsig",
  "bergshamra-keys",
+ "encoding_rs",
  "roxmltree",
  "serde",
  "sha2",
