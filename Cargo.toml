@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT OR Apache-2.0"
@@ -11,7 +11,7 @@ repository = "https://github.com/sagikazarmark/es3"
 keywords = ["es3", "dossier", "xmldsig", "xml", "extraction"]
 
 [workspace.dependencies]
-es3 = { path = "crates/es3", version = "0.3.0" }
+es3 = { path = "crates/es3", version = "0.4.0" }
 
 tempfile = "3.27.0"
 web-sys = "0.3.107"
