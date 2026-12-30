@@ -1,20 +1,25 @@
 {
   lib,
-  buildRustPackage,
-  target,
+  rustPlatform,
+  target ? null,
   version,
 }:
 
-buildRustPackage {
-  inherit version target;
-
-  pname = "es3-cli";
-  bin = "es3";
-  src = import ../../nix/source.nix {
-    inherit lib;
-    files = [ ./src ];
-  };
-  cargoLock.lockFile = ../../Cargo.lock;
-  env.CARGO_PROFILE_RELEASE_LTO = "thin";
-  meta.mainProgram = "es3";
-}
+rustPlatform.buildRustPackage (
+  {
+    inherit version;
+    pname = "es3-cli";
+    src = import ../../nix/source.nix {
+      inherit lib;
+      files = [ ./src ];
+    };
+    cargoLock.lockFile = ../../Cargo.lock;
+    buildAndTestSubdir = "crates/es3-cli";
+    env.CARGO_PROFILE_RELEASE_LTO = "thin";
+    meta.mainProgram = "es3";
+  }
+  // lib.optionalAttrs (target != null) {
+    inherit target;
+    bin = "es3";
+  }
+)

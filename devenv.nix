@@ -11,6 +11,10 @@ let
   port = toString config.processes."web:serve".ports.http.value;
 
   inherit (inputs.es3.packages.${pkgs.stdenv.hostPlatform.system}) es3;
+  portableRustPlatform = inputs.portable-rust.lib.makePortableRustPlatform {
+    inherit pkgs;
+    rustToolchain = config.languages.rust.toolchainPackage.override { extensions = [ ]; };
+  };
   releaseTargets = with inputs.portable-rust.lib.targets; [
     aarch64-darwin
     aarch64-linux-glibc
@@ -31,7 +35,7 @@ in
 
   languages.rust = {
     enable = true;
-    channel = "stable";
+    toolchainFile = ./rust-toolchain.toml;
     lld.enable = true;
   };
 
@@ -75,7 +79,10 @@ in
     name = es3.pname;
     binaries = lib.genAttrs' releaseTargets (target: {
       name = target.rustTarget;
-      value = es3.override { inherit target; };
+      value = es3.override {
+        rustPlatform = portableRustPlatform;
+        inherit target;
+      };
     });
     archive.extraFiles = {
       LICENSE-APACHE = ./LICENSE-APACHE;
