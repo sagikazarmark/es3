@@ -49,7 +49,19 @@ pub fn App() -> Element {
                         }
                     }
                     div { class: "flex w-full flex-col items-end gap-4 lg:max-w-md",
-                        LanguageSwitcher {}
+                        div { class: "flex flex-wrap items-center justify-end gap-3",
+                            a {
+                                href: env!("CARGO_PKG_REPOSITORY"),
+                                target: "_blank",
+                                rel: "noopener noreferrer",
+                                class: "inline-flex min-h-11 items-center gap-1 text-sm font-medium text-base-content/75 hover:text-primary hover:underline",
+                                "GitHub"
+                                svg { class: "size-4", "viewBox": "0 0 24 24", fill: "none", "aria-hidden": "true",
+                                    path { d: "M14 4h6v6m0-6L10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }
+                                }
+                            }
+                            LanguageSwitcher {}
+                        }
                         {render_file_handling_callout()}
                     }
                 }
