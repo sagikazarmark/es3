@@ -8,7 +8,9 @@ mod transform;
 mod verify;
 mod xml;
 
-pub use crate::document::{DocumentEntry, ExtractedDocument, ExtractionCapability, MimeType};
+pub use crate::document::{
+    DocumentEntry, ExtractedDocument, ExtractionCapability, MimeType, SignatureComment,
+};
 pub use crate::dossier::Dossier;
 pub use crate::error::{Error, Result};
 pub use crate::transform::{ExtractionUnavailableReason, Transform};
@@ -19,3 +21,4 @@ pub use crate::verify::{
     VerificationFailed, VerificationOptions, VerificationReport, XadesSigningCertificateStatus,
     verify_str, verify_structure_str,
 };
+pub use crate::xml::{MAX_INPUT_SIZE, read_dossier_xml};

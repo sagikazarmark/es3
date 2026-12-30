@@ -11,6 +11,15 @@ pub enum Error {
     #[error("ES3 XML is not valid UTF-8: {0}")]
     Utf8(#[from] std::str::Utf8Error),
 
+    #[error("unsupported ES3 XML encoding: expected UTF-8 or ISO-8859-2")]
+    UnsupportedEncoding,
+
+    #[error("ES3 input exceeds {limit} byte limit")]
+    InputTooLarge { limit: usize },
+
+    #[error("combined decoded payloads exceed {limit} byte limit")]
+    PayloadTotalTooLarge { limit: u64 },
+
     #[error("failed to parse XML: {0}")]
     Xml(#[from] roxmltree::Error),
 

@@ -15,8 +15,13 @@ fn filename_from_parts(index: usize, title: &str, mime_type: &MimeType) -> Strin
         .map(sanitize_extension)
         .filter(|extension| !extension.is_empty())
     {
-        filename.push('.');
-        filename.push_str(&extension);
+        let suffix = format!(".{extension}");
+        if !filename
+            .to_ascii_lowercase()
+            .ends_with(&suffix.to_ascii_lowercase())
+        {
+            filename.push_str(&suffix);
+        }
     }
 
     filename

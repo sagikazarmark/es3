@@ -1,7 +1,8 @@
+use std::collections::HashSet;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use crate::document::MimeType;
+use crate::document::{MimeType, SignatureComment};
 use crate::transform::{TransformChain, TransformPayloadIssue};
 use crate::xml::{self, child_es, child_text, children_ds, children_es, document_profile_path};
 use crate::{Error, Result, Transform};
@@ -17,6 +18,7 @@ pub(crate) struct ParsedDossier {
     pub(crate) documents: Vec<ParsedDocument>,
     pub(crate) dossier_signature_count: usize,
     pub(crate) dossier_timestamp_count: usize,
+    messages: Vec<ValidationMessage>,
 }
 
 impl ParsedDossier {
@@ -31,6 +33,7 @@ impl ParsedDossier {
                 documents: Vec::new(),
                 dossier_signature_count: 0,
                 dossier_timestamp_count: 0,
+                messages: Vec::new(),
             };
         }
 
@@ -44,13 +47,31 @@ impl ParsedDossier {
                 documents: Vec::new(),
                 dossier_signature_count,
                 dossier_timestamp_count,
+                messages: Vec::new(),
             };
         };
 
-        let documents = children_es(documents_node, "Document")
-            .enumerate()
-            .map(|(index, node)| ParsedDocument::from_node(index, node))
-            .collect();
+        let mut messages = Vec::new();
+        check_references(root, documents_node, &mut messages);
+
+        let mut documents = Vec::new();
+        for (position, node) in children_es(documents_node, "Document").enumerate() {
+            if is_empty_placeholder(node) {
+                messages.push(ValidationMessage::warning(
+                    None,
+                    format!("skipped empty document placeholder at source position {position}"),
+                ));
+                continue;
+            }
+            documents.push(ParsedDocument::from_node(
+                documents.len(),
+                node,
+                None,
+                &mut messages,
+            ));
+        }
+
+        append_signature_comments(root, &mut documents, &mut messages);
 
         Self {
             source_xml,
@@ -59,11 +80,12 @@ impl ParsedDossier {
             documents,
             dossier_signature_count,
             dossier_timestamp_count,
+            messages,
         }
     }
 
     pub(crate) fn validation_messages(&self) -> Vec<ValidationMessage> {
-        let mut messages = Vec::new();
+        let mut messages = self.messages.clone();
 
         if !self.root_valid {
             messages.push(ValidationMessage::error(
@@ -84,11 +106,114 @@ impl ParsedDossier {
             return messages;
         }
 
+        let mut remaining = crate::transform::MAX_TOTAL_PAYLOAD_SIZE;
         for document in &self.documents {
-            messages.extend(document.validation_messages());
+            messages.extend(document.validation_messages(&mut remaining));
         }
 
         messages
+    }
+}
+
+// Keep ordinary document indices stable. Only a signature profile's
+// comment can introduce an attachment, not an arbitrary ds:Object.
+fn append_signature_comments(
+    root: roxmltree::Node<'_, '_>,
+    documents: &mut Vec<ParsedDocument>,
+    messages: &mut Vec<ValidationMessage>,
+) {
+    let namespace = root.tag_name().namespace().expect("validated ES3 root");
+    let signatures = root
+        .descendants()
+        .filter(|node| xml::is_ds(*node, "Signature"));
+    for (signature_index, signature) in signatures.enumerate() {
+        let attachments = children_ds(signature, "Object")
+            .flat_map(|object| object.children())
+            .filter(|node| node.has_tag_name((namespace, "SignatureProfile")))
+            .flat_map(|profile| children_es(profile, "Comment"))
+            .flat_map(|comment| children_es(comment, "Document"));
+        for node in attachments {
+            let origin = SignatureComment {
+                signature_index,
+                signature_id: signature.attribute("Id").map(ToOwned::to_owned),
+            };
+            documents.push(ParsedDocument::from_node(
+                documents.len(),
+                node,
+                Some(origin),
+                messages,
+            ));
+        }
+    }
+}
+
+// Microsec v1.5 §5 permits this exact exception under es:Documents.
+fn is_empty_placeholder(node: roxmltree::Node<'_, '_>) -> bool {
+    let significant = |child: &roxmltree::Node<'_, '_>| {
+        child.is_element()
+            || (child.is_text() && !child.text().unwrap_or_default().trim().is_empty())
+    };
+    let mut children = node.children().filter(significant);
+    children.next().is_some_and(|object| {
+        xml::is_ds(object, "Object") && !object.children().any(|child| significant(&child))
+    }) && children.next().is_none()
+}
+
+fn check_references(
+    root: roxmltree::Node<'_, '_>,
+    documents: roxmltree::Node<'_, '_>,
+    messages: &mut Vec<ValidationMessage>,
+) {
+    let mut ids = HashSet::new();
+    for id in root.descendants().filter_map(|node| node.attribute("Id")) {
+        if id.trim().is_empty() || !ids.insert(id) {
+            messages.push(ValidationMessage::error(None, "empty or duplicate XML Id"));
+            return;
+        }
+    }
+    for profile in children_es(root, "DossierProfile") {
+        check_objref(profile, documents, None, messages);
+    }
+    // Unresolved signature metadata does not change the document/payload pairing.
+    let namespace = root.tag_name().namespace().expect("validated ES3 root");
+    for profile in root
+        .descendants()
+        .filter(|node| node.has_tag_name((namespace, "SignatureProfile")))
+    {
+        if let Some(id) = objref(profile)
+            && !ids.contains(id)
+        {
+            messages.push(ValidationMessage::warning(
+                None,
+                "SignatureProfile OBJREF does not identify an XML Id",
+            ));
+        }
+    }
+}
+
+fn objref<'a>(profile: roxmltree::Node<'a, '_>) -> Option<&'a str> {
+    let reference = profile.attribute("OBJREF")?;
+    Some(reference.strip_prefix('#').unwrap_or(reference))
+}
+
+fn check_objref(
+    profile: roxmltree::Node<'_, '_>,
+    target: roxmltree::Node<'_, '_>,
+    index: Option<usize>,
+    messages: &mut Vec<ValidationMessage>,
+) {
+    let Some(id) = objref(profile) else {
+        return;
+    };
+    if id.is_empty() || target.attribute("Id") != Some(id) {
+        messages.push(ValidationMessage::error(
+            index,
+            format!(
+                "{} OBJREF must identify its direct {} element",
+                profile.tag_name().name(),
+                target.tag_name().name()
+            ),
+        ));
     }
 }
 
@@ -108,12 +233,27 @@ pub(crate) struct ParsedDocument {
     pub(crate) payloads: Vec<ParsedPayload>,
     pub(crate) signature_count: usize,
     pub(crate) timestamp_count: usize,
+    pub(crate) signature_comment: Option<SignatureComment>,
 }
 
 impl ParsedDocument {
-    fn from_node(index: usize, node: roxmltree::Node<'_, '_>) -> Self {
+    fn from_node(
+        index: usize,
+        node: roxmltree::Node<'_, '_>,
+        signature_comment: Option<SignatureComment>,
+        messages: &mut Vec<ValidationMessage>,
+    ) -> Self {
+        let mut objects = children_ds(node, "Object");
+        if let (Some(profile), Some(object), None) = (
+            child_es(node, "DocumentProfile"),
+            objects.next(),
+            objects.next(),
+        ) {
+            check_objref(profile, object, Some(index), messages);
+        }
         Self {
             index,
+            signature_comment,
             profiles: children_es(node, "DocumentProfile")
                 .map(|node| ParsedDocumentProfile::from_node(index, node))
                 .collect(),
@@ -125,7 +265,7 @@ impl ParsedDocument {
         }
     }
 
-    pub(crate) fn validation_messages(&self) -> Vec<ValidationMessage> {
+    fn validation_messages(&self, remaining: &mut u64) -> Vec<ValidationMessage> {
         let mut messages = Vec::new();
 
         if self.profiles.len() != 1 {
@@ -206,7 +346,7 @@ impl ParsedDocument {
         if let (Some(transform_chain), Some(payload_text)) = (&transform_chain, payload_text) {
             messages.extend(
                 transform_chain
-                    .inspect_payload(payload_text)
+                    .inspect_payload(payload_text, remaining)
                     .into_iter()
                     .map(|issue| {
                         ValidationMessage::from_transform_payload_issue(self.index, issue)

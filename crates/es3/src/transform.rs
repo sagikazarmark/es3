@@ -69,6 +69,7 @@ impl TryFrom<&str> for Transform {
 }
 
 pub(crate) const MAX_ZIP_ENTRY_SIZE: u64 = 512 * 1024 * 1024;
+pub(crate) const MAX_TOTAL_PAYLOAD_SIZE: u64 = 512 * 1024 * 1024;
 pub(crate) const MAX_PAYLOAD_TEXT_SIZE: usize = 16 * 1024 * 1024;
 const MAX_BASE64_PAYLOAD_TEXT_SIZE: usize = MAX_PAYLOAD_TEXT_SIZE;
 const INVALID_TRANSFORM_ORDER_MESSAGE: &str =
@@ -133,9 +134,10 @@ impl TransformChain {
                     std::str::from_utf8(current.as_deref().unwrap_or(payload_text.as_bytes()))
                         .unwrap_or_default(),
                 )?,
-                Transform::Zip => {
-                    unzip_single_file(current.as_deref().unwrap_or(payload_text.as_bytes()))?
-                }
+                Transform::Zip => unzip_single_file(
+                    current.as_deref().unwrap_or(payload_text.as_bytes()),
+                    MAX_TOTAL_PAYLOAD_SIZE,
+                )?,
                 Transform::Encrypt => return Err(Error::EncryptedDocumentUnsupported),
             });
         }
@@ -143,7 +145,11 @@ impl TransformChain {
         Ok(bytes.unwrap_or_else(|| payload_text.as_bytes().to_vec()))
     }
 
-    pub(crate) fn inspect_payload(&self, payload_text: &str) -> Vec<TransformPayloadIssue> {
+    pub(crate) fn inspect_payload(
+        &self,
+        payload_text: &str,
+        remaining: &mut u64,
+    ) -> Vec<TransformPayloadIssue> {
         let mut issues = Vec::new();
 
         if payload_text.len() > MAX_PAYLOAD_TEXT_SIZE {
@@ -158,20 +164,19 @@ impl TransformChain {
             issues.push(TransformPayloadIssue::EncryptedPayloadWarning);
         }
 
-        let bytes = match decode_base64(payload_text) {
-            Ok(decoded) => Some(decoded),
-            Err(error) => {
-                issues.push(TransformPayloadIssue::Error(error));
-                None
+        let decoded = decode_base64(payload_text).and_then(|bytes| {
+            if !self.is_encrypted_payload() && self.has_zip() {
+                unzip_single_file(&bytes, *remaining)
+            } else {
+                Ok(bytes)
             }
-        };
-
-        if !self.is_encrypted_payload()
-            && self.has_zip()
-            && let Some(bytes) = bytes
-            && let Err(error) = unzip_single_file(&bytes)
-        {
-            issues.push(TransformPayloadIssue::Error(error));
+        });
+        match decoded {
+            Ok(bytes) if bytes.len() as u64 <= *remaining => *remaining -= bytes.len() as u64,
+            Ok(_) => issues.push(TransformPayloadIssue::Error(Error::PayloadTotalTooLarge {
+                limit: MAX_TOTAL_PAYLOAD_SIZE,
+            })),
+            Err(error) => issues.push(TransformPayloadIssue::Error(error)),
         }
 
         issues
@@ -230,7 +235,7 @@ fn decode_base64(payload_text: &str) -> Result<Vec<u8>> {
     Ok(base64::engine::general_purpose::STANDARD.decode(stripped)?)
 }
 
-fn unzip_single_file(bytes: &[u8]) -> Result<Vec<u8>> {
+fn unzip_single_file(bytes: &[u8], remaining: u64) -> Result<Vec<u8>> {
     let cursor = Cursor::new(bytes);
     let mut archive = zip::ZipArchive::new(cursor)?;
     let mut file_index = None;
@@ -258,8 +263,14 @@ fn unzip_single_file(bytes: &[u8]) -> Result<Vec<u8>> {
         });
     }
 
+    if declared_size > remaining {
+        return Err(Error::PayloadTotalTooLarge {
+            limit: MAX_TOTAL_PAYLOAD_SIZE,
+        });
+    }
+
     let mut output = Vec::new();
-    file.take(MAX_ZIP_ENTRY_SIZE + 1)
+    file.take(MAX_ZIP_ENTRY_SIZE.min(remaining) + 1)
         .read_to_end(&mut output)
         .map_err(|source| Error::ReadZipEntry { name, source })?;
 
@@ -270,5 +281,41 @@ fn unzip_single_file(bytes: &[u8]) -> Result<Vec<u8>> {
         });
     }
 
+    if output.len() as u64 > remaining {
+        return Err(Error::PayloadTotalTooLarge {
+            limit: MAX_TOTAL_PAYLOAD_SIZE,
+        });
+    }
     Ok(output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn payload_budget_is_shared_across_base64_and_zip() {
+        let plain = TransformChain::try_from([Transform::Base64].as_slice()).unwrap();
+        let zip = TransformChain::try_from([Transform::Zip, Transform::Base64].as_slice()).unwrap();
+        let receipt = include_str!("../tests/fixtures/openszigno/receipt-comment.es3");
+        let tree = crate::xml::parse_xml_document(receipt).unwrap();
+        let payload = tree
+            .descendants()
+            .find(|node| node.attribute("Id") == Some("CommentObject1"))
+            .unwrap()
+            .text()
+            .unwrap();
+        let mut remaining = 54;
+        assert!(plain.inspect_payload("YQ==", &mut remaining).is_empty());
+        assert!(zip.inspect_payload(payload, &mut remaining).is_empty());
+        assert_eq!(remaining, 0);
+        for (chain, data) in [(plain, "YQ=="), (zip, payload)] {
+            assert!(matches!(
+                chain.inspect_payload(data, &mut remaining).as_slice(),
+                [TransformPayloadIssue::Error(
+                    Error::PayloadTotalTooLarge { .. }
+                )]
+            ));
+        }
+    }
 }

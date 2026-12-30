@@ -152,10 +152,14 @@ fn list(file: PathBuf, json: bool) -> Result<(), CliError> {
         return Ok(());
     }
 
-    println!("INDEX\tTITLE\tMIME\tSIZE\tTRANSFORMS\tEXTRACTION\tSIGNATURES\tTIMESTAMPS");
+    println!("INDEX\tTITLE\tMIME\tSIZE\tTRANSFORMS\tEXTRACTION\tSIGNATURES\tTIMESTAMPS\tORIGIN");
     for document in documents {
+        let origin = document.signature_comment().map_or_else(
+            || "dossier".to_owned(),
+            |comment| format!("signature[{}].comment", comment.signature_index),
+        );
         println!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{origin}",
             document.index(),
             serde_json::to_string(document.title())?,
             serde_json::to_string(&document.mime_type().to_string())?,
@@ -247,9 +251,17 @@ fn verify(
 }
 
 fn read_xml(file: &PathBuf) -> Result<String, CliError> {
-    fs::read_to_string(file).map_err(|source| CliError::ReadFile {
+    let read_error = |source| CliError::ReadFile {
         path: file.clone(),
         source,
+    };
+    let reader = fs::File::open(file).map_err(read_error)?;
+    es3::read_dossier_xml(reader).map_err(|error| match error {
+        Error::ReadInput { source } => read_error(source),
+        Error::Utf8(_) | Error::UnsupportedEncoding => {
+            read_error(std::io::Error::new(ErrorKind::InvalidData, error))
+        }
+        other => CliError::Runtime(other),
     })
 }
 

@@ -44,6 +44,17 @@ Use `dossier.extract_document(1)?` to get that document and read its `bytes`
 field. For encrypted entries, `entry.unavailable_reason()` explains why
 extraction is unavailable.
 
+`Dossier::from_bytes` and `Dossier::from_reader` accept UTF-8 and declared
+ISO-8859-2 inputs up to 64 MiB. `source_xml()` returns UTF-8 text with a
+corresponding encoding declaration after conversion. For structural diagnostics
+on invalid files, pass the result of `es3::read_dossier_xml(reader)` to
+`es3::verify_structure_str`.
+
+Signature comment attachments follow regular documents. `entry.signature_comment()`
+reports their owning signature, not its validity. Empty document placeholders
+are skipped and reported by `dossier.verify_structure()`. For a nested dossier,
+check `entry.is_nested_dossier()` and parse the extracted bytes separately.
+
 ## Documentation
 
 - [Read and extract documents](https://docs.rs/es3/latest/es3/struct.Dossier.html)

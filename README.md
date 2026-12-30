@@ -18,6 +18,7 @@ download documents locally. Signature verification requires a native build.
 ## Features
 
 - 📋 **Document inventory** — See titles, MIME types, sizes, and extraction availability before writing files.
+- 📎 **Signature attachments** — Find and extract documents attached to signature comments, including receipt results.
 - 📂 **Selective extraction** — Retrieve a document by index or exact title, or unpack a whole dossier.
 - 🧾 **Structured reports** — Read findings in the terminal or use JSON in scripts.
 - 🔏 **Signature verification** — Check XML signatures on the dossier, its documents, or both.
@@ -115,6 +116,11 @@ Verification does not establish revocation status, timestamp validity, or legal
 validity.
 
 ## Limitations
+
+Byte and file inputs support UTF-8 and XML-declared ISO-8859-2 up to 64 MiB.
+The parser limits each encoded payload to 16 MiB and combined decoded content
+to 512 MiB. Embedded dossiers are extracted as files; open them separately to
+inspect their contents.
 
 You can extract Base64 payloads, including single-file ZIP archives. Encrypted
 documents appear in the listing but cannot be decrypted. In a mixed dossier,

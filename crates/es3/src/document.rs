@@ -2,7 +2,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::parsed::{ParsedDocument, ValidationMessage, ValidationSeverity};
+use crate::parsed::ParsedDocument;
 use crate::transform::{ExtractionUnavailableReason, Transform, TransformChain};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +49,13 @@ impl fmt::Display for MimeType {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignatureComment {
+    /// Zero-based position among XML signatures in source order.
+    pub signature_index: usize,
+    pub signature_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DocumentEntry {
     index: usize,
     title: String,
@@ -58,6 +65,8 @@ pub struct DocumentEntry {
     extraction: ExtractionCapability,
     signature_count: usize,
     timestamp_count: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    signature_comment: Option<SignatureComment>,
 }
 
 impl DocumentEntry {
@@ -71,6 +80,16 @@ impl DocumentEntry {
 
     pub fn mime_type(&self) -> &MimeType {
         &self.mime_type
+    }
+
+    /// Whether the declared media type identifies a dossier. Does not parse the payload.
+    pub fn is_nested_dossier(&self) -> bool {
+        self.mime_type
+            .top_level_type()
+            .eq_ignore_ascii_case("application")
+            && ["nldossier2", "vnd.eszigno3+xml"]
+                .iter()
+                .any(|kind| self.mime_type.subtype().eq_ignore_ascii_case(kind))
     }
 
     pub fn source_size(&self) -> u64 {
@@ -91,6 +110,11 @@ impl DocumentEntry {
 
     pub fn timestamp_count(&self) -> usize {
         self.timestamp_count
+    }
+
+    /// The enclosing signature for a comment attachment, independent of verification.
+    pub fn signature_comment(&self) -> Option<&SignatureComment> {
+        self.signature_comment.as_ref()
     }
 
     pub fn suggested_filename(&self) -> String {
@@ -147,7 +171,6 @@ pub(crate) struct StoredDocument {
     pub(crate) entry: DocumentEntry,
     pub(crate) payload_text: String,
     pub(crate) transform_chain: TransformChain,
-    pub(crate) structural_warnings: Vec<ValidationMessage>,
 }
 
 impl StoredDocument {
@@ -175,11 +198,6 @@ impl StoredDocument {
         let transform_chain = TransformChain::try_from(transforms.as_slice())
             .expect("validated parsed document must have a valid transform chain");
         let extraction = ExtractionCapability::from_chain(&transform_chain);
-        let structural_warnings = document
-            .validation_messages()
-            .into_iter()
-            .filter(|message| message.severity == ValidationSeverity::Warning)
-            .collect();
 
         Self {
             entry: DocumentEntry {
@@ -191,10 +209,10 @@ impl StoredDocument {
                 extraction,
                 signature_count: document.signature_count,
                 timestamp_count: document.timestamp_count,
+                signature_comment: document.signature_comment,
             },
             payload_text,
             transform_chain,
-            structural_warnings,
         }
     }
 }

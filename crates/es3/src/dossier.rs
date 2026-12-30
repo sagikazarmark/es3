@@ -15,22 +15,16 @@ use crate::verify::{
 pub struct Dossier {
     pub(crate) source_xml: Arc<str>,
     pub(crate) documents: Vec<StoredDocument>,
-    pub(crate) dossier_signature_count: usize,
-    pub(crate) dossier_timestamp_count: usize,
+    structure: StructureReport,
 }
 
 impl Dossier {
-    pub fn from_reader(mut reader: impl Read) -> Result<Self> {
-        let mut bytes = Vec::new();
-        reader
-            .read_to_end(&mut bytes)
-            .map_err(|source| Error::ReadInput { source })?;
-
-        Self::from_bytes(&bytes)
+    pub fn from_reader(reader: impl Read) -> Result<Self> {
+        crate::read_dossier_xml(reader)?.parse()
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
-        std::str::from_utf8(bytes)?.parse()
+        crate::xml::decode_xml(bytes.into())?.parse()
     }
 
     pub fn source_xml(&self) -> &str {
@@ -49,11 +43,11 @@ impl Dossier {
     }
 
     pub fn dossier_signature_count(&self) -> usize {
-        self.dossier_signature_count
+        self.structure.dossier_signature_count
     }
 
     pub fn dossier_timestamp_count(&self) -> usize {
-        self.dossier_timestamp_count
+        self.structure.dossier_timestamp_count
     }
 
     pub fn extract_document(&self, index: usize) -> Result<ExtractedDocument> {
@@ -84,7 +78,7 @@ impl Dossier {
     }
 
     pub fn verify_structure(&self) -> StructureReport {
-        crate::verify::verify_parsed_dossier(self)
+        self.structure.clone()
     }
 
     pub fn verify(&self, options: VerificationOptions) -> VerificationReport {
@@ -156,7 +150,7 @@ impl TryFrom<ParsedDossier> for Dossier {
     type Error = DossierValidationError;
 
     fn try_from(parsed: ParsedDossier) -> std::result::Result<Self, Self::Error> {
-        parsed.validate()?;
+        let structure = parsed.validate()?;
 
         Ok(Self {
             source_xml: parsed.source_xml,
@@ -165,8 +159,7 @@ impl TryFrom<ParsedDossier> for Dossier {
                 .into_iter()
                 .map(StoredDocument::from_parsed)
                 .collect(),
-            dossier_signature_count: parsed.dossier_signature_count,
-            dossier_timestamp_count: parsed.dossier_timestamp_count,
+            structure,
         })
     }
 }

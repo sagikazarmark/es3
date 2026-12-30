@@ -301,13 +301,20 @@ fn render_file_picker(
                         };
 
                         let file_name = file.name();
-                        match file.read_string().await {
+                        if file.size() > es3::MAX_INPUT_SIZE as u64 {
+                            set_if_current_load(
+                                state, load_generation, generation,
+                                AppState::Failed(i18n.translate("error-file-too-large")),
+                            );
+                            return;
+                        }
+                        match file.read_bytes().await {
                             Ok(xml) => load_xml_into_state(
                                 state,
                                 load_generation,
                                 generation,
                                 file_name,
-                                xml,
+                                &xml,
                             ),
                             Err(error) => set_if_current_load(
                                 state,
@@ -333,7 +340,7 @@ fn load_xml_into_state(
     load_generation: Signal<usize>,
     generation: usize,
     file_name: String,
-    xml: String,
+    xml: &[u8],
 ) {
     if matches!(
         session::load_decision(*load_generation.read(), generation),
@@ -343,7 +350,7 @@ fn load_xml_into_state(
     }
 
     state.set(AppState::Loading(file_name.clone()));
-    match session::parse_file(file_name, &xml) {
+    match session::parse_file(file_name, xml) {
         Ok(loaded) => set_if_current_load(
             state,
             load_generation,
@@ -547,7 +554,15 @@ fn render_loaded(
                             for (row, action_title) in rows_for_table {
                                 tr {
                                     td { class: "text-base-content/65", "{row.index}" }
-                                    td { class: "max-w-xs whitespace-normal font-medium", "{row.title}" }
+                                    td { class: "max-w-xs whitespace-normal font-medium",
+                                        "{row.title}"
+                                        if let Some(index) = row.signature_comment_index {
+                                            div { class: "text-xs text-base-content/65", { t!("signature-comment", index: index as i64) } }
+                                        }
+                                        if row.nested_dossier {
+                                            div { class: "text-xs text-base-content/65", { t!("nested-dossier") } }
+                                        }
+                                    }
                                     td { code { class: "block max-w-xs whitespace-pre-wrap break-words rounded bg-base-200 px-1.5 py-1 font-mono text-xs", "{row.filename}" } }
                                     td { span { class: "badge badge-outline whitespace-nowrap", "{row.mime_type}" } }
                                     td { class: "whitespace-nowrap", "{row.source_size} B" }
