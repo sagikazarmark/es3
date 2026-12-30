@@ -97,7 +97,7 @@ devenv up web:serve
 
 Open the address printed by the server (port `8080` by default). Choose
 `dossier.es3` to inspect the entries and download individual documents.
-To serve a static copy instead, [build the web app with Nix](docs/releasing.md#reproducible-builds).
+To serve a static copy instead, run `nix build .#web` and serve `result/public/`.
 
 ## Security considerations
 
