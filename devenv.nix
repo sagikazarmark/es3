@@ -23,36 +23,13 @@ let
   ];
 in
 {
-  imports = [
-    inputs.dioxus.devenvModules.default
-    (inputs.extras + "/modules/integrations/browsers.nix")
-  ];
-
-  env.PLAYWRIGHT_BASE_URL = "http://127.0.0.1:${port}";
-  env.WEBKIT_EGL_VENDOR = if pkgs.stdenv.isLinux then
-    "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json" else "";
-
-  enterTest = "just smoke-browser";
-
-  browsers.lightpanda = {
-    enable = true;
-    serve.enable = true;
-    serve.protocols = [ "cdp" ];
-  };
-
-  browsers.playwright = {
-    enable = true;
-    packageLock = ./e2e/package-lock.json;
-    browsers = [
-      "chromium"
-      "chromium-headless-shell"
-      "firefox"
-      "webkit"
-      "ffmpeg"
-    ];
-  };
-
   cachix.pull = [ "sagikazarmark-ci" ];
+
+  env = {
+    PLAYWRIGHT_BASE_URL = "http://127.0.0.1:${port}";
+    WEBKIT_EGL_VENDOR = if pkgs.stdenv.isLinux then
+      "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json" else "";
+  };
 
   packages = with pkgs; [
     just
@@ -63,6 +40,30 @@ in
     cargo-release
     cargo-watch
   ];
+
+  imports = [
+    inputs.dioxus.devenvModules.default
+  ];
+
+  browsers = {
+    lightpanda = {
+      enable = true;
+      serve.enable = true;
+      serve.protocols = [ "cdp" ];
+    };
+
+    playwright = {
+      enable = true;
+      packageLock = ./e2e/package-lock.json;
+      browsers = [
+        "chromium"
+        "chromium-headless-shell"
+        "firefox"
+        "webkit"
+        "ffmpeg"
+      ];
+    };
+  };
 
   languages.rust = {
     enable = true;
@@ -106,7 +107,6 @@ in
   };
 
   outputs.release = inputs.extras.lib.mkReleaseArtifacts pkgs {
-    checksums = "individual";
     inherit (es3) version;
     name = es3.pname;
     binaries = lib.genAttrs' releaseTargets (target: {

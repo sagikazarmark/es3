@@ -45,12 +45,12 @@ check-workflows:
 e2e-lightpanda:
     #!/usr/bin/env bash
     set -euo pipefail
-    if devenv processes list >/dev/null 2>&1; then
-        devenv processes wait --timeout 600
-        devenv shell -- just smoke-browser
-    else
-        devenv test --override-dotfile
+    if ! devenv processes list >/dev/null 2>&1; then
+        devenv up -d web:serve lightpanda
+        trap 'devenv down' EXIT
     fi
+    devenv processes wait --timeout 600
+    devenv shell -- just smoke-browser
 
 # Run inside the development shell with the app and Lightpanda running.
 smoke-browser:

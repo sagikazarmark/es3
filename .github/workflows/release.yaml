@@ -24,7 +24,6 @@ jobs:
   version:
     name: Select version
     runs-on: ubuntu-latest
-    timeout-minutes: 90
 
     outputs:
       version: ${{ steps.pick.outputs.version }}
@@ -57,7 +56,6 @@ jobs:
     name: Prepare release
     needs: version
     runs-on: ubuntu-latest
-    timeout-minutes: 90
 
     permissions:
       contents: write
@@ -101,12 +99,11 @@ jobs:
 
       - name: Make the version commit available to the builders
         if: steps.bump.outputs.sha != github.sha
-        shell: devenv shell -- bash -eo pipefail {0}
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git config credential.helper '!gh auth git-credential'
-          cargo release push --workspace --no-tag --execute --no-confirm
+          git -c credential.helper='!gh auth git-credential' push origin "HEAD:$GITHUB_REF"
 
   artifacts:
     name: Artifacts
@@ -117,11 +114,10 @@ jobs:
     secrets:
       CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-  reserve:
+  tag:
     name: Tag verified commit
     needs: [version, prepare, artifacts]
     runs-on: ubuntu-latest
-    timeout-minutes: 90
     permissions:
       contents: write
     steps:
@@ -132,21 +128,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - *setup-devenv
       - *configure-git
 
       - name: Tag and push the release
-        shell: devenv shell -- bash -eo pipefail {0}
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          git config credential.helper '!gh auth git-credential'
           if ! git show-ref --verify --quiet "refs/tags/$TAG"; then
-            git switch -C main HEAD
-            cargo release tag --workspace --execute --no-confirm
-            cargo release push --workspace --execute --no-confirm
+            git tag -a "$TAG" -m "Release $VERSION" HEAD
+            git -c credential.helper='!gh auth git-credential' push origin "refs/tags/$TAG"
           fi
           git fetch origin "refs/tags/$TAG"
           test "$(git rev-parse FETCH_HEAD)" = "$(git rev-parse "refs/tags/$TAG")"
@@ -156,9 +149,8 @@ jobs:
 
   publish:
     name: Publish crates
-    needs: [version, prepare, reserve]
+    needs: [version, prepare, tag]
     runs-on: ubuntu-latest
-    timeout-minutes: 90
     environment: crates
     permissions:
       contents: read
@@ -188,7 +180,6 @@ jobs:
     name: GitHub Release
     needs: [version, publish, artifacts]
     runs-on: ubuntu-latest
-    timeout-minutes: 90
     permissions:
       contents: write
     steps:
@@ -199,29 +190,13 @@ jobs:
           merge-multiple: true
           path: assets
 
-      - name: Verify downloaded release assets
-        working-directory: assets
-        shell: bash
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          targets=(aarch64-apple-darwin aarch64-unknown-linux-gnu x86_64-unknown-linux-gnu x86_64-unknown-linux-musl)
-          files=(*)
-          test "${#files[@]}" -eq "$((2 * ${#targets[@]}))"
-          for target in "${targets[@]}"; do
-            binary=es3
-            if [[ "$target" == *-windows-* ]]; then binary+=.exe; fi
-            file="${binary}_${VERSION}_${target}.tar.gz"
-            sha256sum "$file" | diff -u "$file.sha256" -
-          done
-
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.version.outputs.tag }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
-        run: gh release create "$TAG" --verify-tag --generate-notes --prerelease="$PRERELEASE" assets/*.tar.gz assets/*.tar.gz.sha256
+        run: gh release create "$TAG" --verify-tag --generate-notes --prerelease="$PRERELEASE" assets/*.tar.gz
 
   cachix:
     name: Cachix
@@ -235,7 +210,7 @@ jobs:
 
   deploy:
     name: Deploy
-    needs: [version, prepare, release]
+    needs: [version, prepare, artifacts, release]
     if: needs.version.outputs.prerelease == 'false'
     permissions:
       contents: read
@@ -243,5 +218,6 @@ jobs:
     uses: ./.github/workflows/deploy.yaml
     with:
       target: production
+      web_id: ${{ needs.artifacts.outputs.web_id }}
       sha: ${{ needs.prepare.outputs.sha }}
       tag: ${{ needs.version.outputs.tag }}

@@ -32,7 +32,6 @@ jobs:
     name: Cache CLI (${{ matrix.os }})
     environment: cachix
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
