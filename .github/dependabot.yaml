@@ -16,10 +16,11 @@ updates:
           - "bergshamra*"
 
   - package-ecosystem: npm
-    directory: /crates/es3-web
+    directories: ["/crates/es3-web", "/e2e"]
     schedule:
       interval: daily
     groups:
+      cloudflare: {patterns: ["cf", "wrangler"]}
       web-npm:
         patterns:
           - "*"

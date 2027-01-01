@@ -12,13 +12,18 @@ defaults:
   run:
     shell: devenv shell -- bash -eo pipefail {0}
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     # One job populates the shared shell cache; the rest only pull.
     environment:
-      name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'cachix-ci' || '' }}
+      name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CACHIX_CI_CACHE && 'cachix-ci' || '' }}
       deployment: false
 
     steps:
@@ -33,8 +38,8 @@ jobs:
         uses: sagikazarmark/setup-devenv@e37feb35a23781b60257c52d6ecdffb1dfbd3247 # v0.5.0
         with:
           cachix-cache: ${{ vars.CACHIX_CI_CACHE }}
-          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          cachix-skip-push: ${{ !secrets.CACHIX_AUTH_TOKEN }}
+          cachix-auth-token: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CACHIX_CI_CACHE && secrets.CACHIX_AUTH_TOKEN || '' }}
+          cachix-skip-push: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' || !vars.CACHIX_CI_CACHE || !secrets.CACHIX_AUTH_TOKEN }}
 
       - &rust-cache
         name: Set up Rust cache
@@ -49,6 +54,7 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    timeout-minutes: 90
 
     steps:
       - *checkout
@@ -61,6 +67,7 @@ jobs:
   docs:
     name: Docs
     runs-on: ubuntu-latest
+    timeout-minutes: 90
 
     steps:
       - *checkout
@@ -73,6 +80,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 90
 
     steps:
       - *checkout
@@ -82,12 +90,16 @@ jobs:
       - name: Run fmt
         run: just fmt
 
+      - name: Lint workflows
+        run: just check-workflows
+
       - name: Run clippy
         run: just clippy
 
   audit:
     name: Audit
     runs-on: ubuntu-latest
+    timeout-minutes: 90
 
     steps:
       - *checkout
@@ -99,6 +111,7 @@ jobs:
   deny:
     name: Deny
     runs-on: ubuntu-latest
+    timeout-minutes: 90
 
     steps:
       - *checkout

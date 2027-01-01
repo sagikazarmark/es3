@@ -12,10 +12,22 @@ on:
         type: string
         required: true
 
+      tag:
+        description: Required for stable promotion
+        type: string
+
+concurrency:
+  group: cloudflare-${{ inputs.target }}-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ inputs.target == 'preview' }}
+
 jobs:
   deploy:
     name: ${{ inputs.target }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: >-
+      (inputs.target == 'production' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.tag != '') ||
+      (inputs.target == 'preview' && (github.event_name == 'push' || github.event_name == 'pull_request'))
     environment:
       name: ${{ inputs.target }}
       url: ${{ steps.preview.outputs.url || steps.production.outputs.url }}
@@ -33,12 +45,21 @@ jobs:
       - name: Download web bundle
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: web
-          path: crates/es3-web/dist/public
+          name: cloudflare-${{ inputs.target }}
+          path: crates/es3-web/.cloudflare/output/v1
 
       - name: Install Cloudflare CLI and Wrangler
         shell: devenv shell -- bash -eo pipefail {0}
-        run: just web install
+        run: npm ci --prefix crates/es3-web --ignore-scripts --no-audit --no-fund
+
+      - name: Require latest stable release at the candidate commit
+        if: inputs.target == 'production'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$(git rev-parse HEAD)"
 
       - name: Authenticate to Cloudflare
         uses: cf-contrib/cloudflare-sts@cc2136fe4db4051f40b44e25571e799fdcf5a056 # v0.23.2
@@ -52,6 +73,7 @@ jobs:
         uses: sagikazarmark/actions/cf-preview@6d191e1739d38281bacf368eb8ebae1664681b22 # v0.2.0
         with:
           working-directory: crates/es3-web
+          prebuilt: true
           shell: devenv shell -- bash -eo pipefail {0}
           preview-name: ${{ github.event_name == 'push' && 'main' || '' }}
           comment: ${{ github.event_name == 'pull_request' }}
@@ -62,5 +84,6 @@ jobs:
         uses: sagikazarmark/actions/cf-deploy@6d191e1739d38281bacf368eb8ebae1664681b22 # v0.2.0
         with:
           working-directory: crates/es3-web
+          prebuilt: true
           shell: devenv shell -- bash -eo pipefail {0}
           message: ${{ inputs.sha }}
