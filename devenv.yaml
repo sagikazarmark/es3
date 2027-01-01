@@ -9,8 +9,6 @@ inputs:
         follows: nixpkgs
   rust-overlay:
     follows: es3/rust-overlay
-  dioxus:
-    follows: es3/dioxus
   portable-rust:
     follows: es3/portable-rust
   extras:
@@ -21,4 +19,4 @@ inputs:
   nixpkgs-multiverse:
     url: github:fzakaria/nixpkgs-multiverse
 imports:
-  - extras/modules/integrations/browsers.nix
+  - extras/modules

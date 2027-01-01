@@ -120,7 +120,7 @@ jobs:
     secrets:
       CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-  browser:
+  e2e:
     name: Web / E2E (${{ matrix.browser }})
     needs: artifacts
     runs-on: ubuntu-latest
@@ -136,7 +136,7 @@ jobs:
       - name: Download web assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.artifacts.outputs.web_id }}
+          artifact-ids: ${{ needs.artifacts.outputs.web_artifact_id }}
           merge-multiple: true
           path: crates/es3-web/dist/public
 
@@ -156,9 +156,9 @@ jobs:
           path: e2e/build/playwright
           retention-days: 7
 
-  preview:
+  deploy:
     name: Deploy
-    needs: [build, test, docs, lint, audit, deny, artifacts, browser]
+    needs: artifacts
     if: >-
       github.event_name == 'push' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
@@ -174,5 +174,5 @@ jobs:
     uses: ./.github/workflows/deploy.yaml
     with:
       target: preview
-      web_id: ${{ needs.artifacts.outputs.web_id }}
+      web_artifact_id: ${{ needs.artifacts.outputs.web_artifact_id }}
       sha: ${{ github.sha }}

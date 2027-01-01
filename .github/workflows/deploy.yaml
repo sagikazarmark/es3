@@ -3,7 +3,7 @@ name: Deploy
 on:
   workflow_call:
     inputs:
-      web_id:
+      web_artifact_id:
         description: Web artifact ID from this run
         type: string
         required: true
@@ -47,7 +47,7 @@ jobs:
       - name: Download web bundle
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ inputs.web_id }}
+          artifact-ids: ${{ inputs.web_artifact_id }}
           merge-multiple: true
           path: crates/es3-web/dist/public
 

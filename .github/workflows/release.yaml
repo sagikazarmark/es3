@@ -60,11 +60,11 @@ jobs:
     permissions:
       contents: write
 
-    outputs:
-      sha: ${{ steps.bump.outputs.sha }}
-
     env:
       VERSION: ${{ needs.version.outputs.version }}
+
+    outputs:
+      sha: ${{ steps.bump.outputs.sha }}
 
     steps:
       - name: Checkout repository
@@ -97,13 +97,15 @@ jobs:
         shell: devenv shell -- bash -eo pipefail {0}
         run: cargo publish --dry-run --workspace --locked
 
-      - name: Make the version commit available to the builders
+      - name: Push the version commit
         if: steps.bump.outputs.sha != github.sha
-        shell: bash
+        shell: devenv shell -- bash -eo pipefail {0}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          git -c credential.helper='!gh auth git-credential' push origin "HEAD:$GITHUB_REF"
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: '!gh auth git-credential'
+        run: cargo release push --workspace --no-tag --execute --no-confirm
 
   artifacts:
     name: Artifacts
@@ -115,7 +117,7 @@ jobs:
       CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
   tag:
-    name: Tag verified commit
+    name: Tag release
     needs: [version, prepare, artifacts]
     runs-on: ubuntu-latest
     permissions:
@@ -128,24 +130,30 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - *setup-devenv
       - *configure-git
 
-      - name: Tag and push the release
-        shell: bash
+      - name: Create the release tag
+        shell: devenv shell -- bash -eo pipefail {0}
         env:
-          GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
-          VERSION: ${{ needs.version.outputs.version }}
         run: |
           if ! git show-ref --verify --quiet "refs/tags/$TAG"; then
-            git tag -a "$TAG" -m "Release $VERSION" HEAD
-            git -c credential.helper='!gh auth git-credential' push origin "refs/tags/$TAG"
+            cargo release tag --workspace --allow-branch HEAD --execute --no-confirm
           fi
+
+      - name: Push the release tag
+        shell: bash
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git cat-file -t "refs/tags/$TAG")" = tag
+          test "$(git rev-parse "refs/tags/$TAG^{}")" = "$(git rev-parse HEAD)"
+          git -c credential.helper='!gh auth git-credential' push origin "refs/tags/$TAG"
           git fetch origin "refs/tags/$TAG"
           test "$(git rev-parse FETCH_HEAD)" = "$(git rev-parse "refs/tags/$TAG")"
-          test "$(git cat-file -t FETCH_HEAD)" = tag
           test "$(git rev-parse 'FETCH_HEAD^{}')" = "$(git rev-parse HEAD)"
-          test "$(git for-each-ref --format='%(contents:subject)' "refs/tags/$TAG")" = "Release $VERSION"
 
   publish:
     name: Publish crates
@@ -218,6 +226,6 @@ jobs:
     uses: ./.github/workflows/deploy.yaml
     with:
       target: production
-      web_id: ${{ needs.artifacts.outputs.web_id }}
+      web_artifact_id: ${{ needs.artifacts.outputs.web_artifact_id }}
       sha: ${{ needs.prepare.outputs.sha }}
       tag: ${{ needs.version.outputs.tag }}

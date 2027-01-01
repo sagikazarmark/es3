@@ -41,10 +41,6 @@ in
     cargo-watch
   ];
 
-  imports = [
-    inputs.dioxus.devenvModules.default
-  ];
-
   browsers = {
     lightpanda = {
       enable = true;
@@ -78,8 +74,7 @@ in
 
   dioxus = {
     enable = true;
-    web.enable = true;
-    lockFile = ./Cargo.lock;
+    cargoLock = ./Cargo.lock;
   };
 
   tasks."web:assets" = {
