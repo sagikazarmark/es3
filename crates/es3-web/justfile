@@ -32,3 +32,7 @@ deploy *args: install
     cp -R ../../result/public dist/public
     chmod -R u+w dist/public
     node_modules/.bin/cf deploy "$@"
+
+# Test the existing web bundle in the engine selected by CI.
+e2e-production:
+    cd ../../e2e && npm ci --ignore-scripts && DEMO_PRODUCTION=1 npm exec -- playwright test

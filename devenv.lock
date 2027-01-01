@@ -166,10 +166,6 @@
     "root": {
       "inputs": {
         "devenv": "devenv",
-        "dioxus": [
-          "es3",
-          "dioxus"
-        ],
         "es3": "es3",
         "extras": "extras",
         "nixpkgs": "nixpkgs",

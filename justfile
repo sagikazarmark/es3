@@ -6,7 +6,7 @@ set ignore-comments
 mod web 'crates/es3-web/justfile'
 
 # Run the workspace CI checks.
-ci: fmt clippy test doc build audit deny
+ci: check-workflows fmt clippy test doc build audit deny
 
 # Build all workspace targets.
 build: web::build-assets
@@ -36,3 +36,23 @@ audit:
 # Check dependency policies.
 deny:
     cargo deny check
+
+# Validate GitHub Actions workflows.
+check-workflows:
+    actionlint .github/workflows/*.yaml
+
+# Test with a temporary devenv process manager, or reuse the running stack.
+e2e-lightpanda:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! devenv processes list >/dev/null 2>&1; then
+        devenv up -d web:serve lightpanda
+        trap 'devenv down' EXIT
+    fi
+    devenv processes wait --timeout 600
+    devenv shell -- just smoke-browser
+
+# Run inside the development shell with the app and Lightpanda running.
+smoke-browser:
+    test -f e2e/node_modules/@playwright/test/package.json || npm ci --prefix e2e --ignore-scripts --no-audit --no-fund
+    node e2e/lightpanda.mjs

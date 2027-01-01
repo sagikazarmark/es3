@@ -175,7 +175,11 @@ fn LanguageSwitcher() -> Element {
     };
 
     rsx! {
-        div { class: "dropdown dropdown-end self-end", role: "group", "aria-label": "{language_label}",
+        // WebKit does not focus a button on click. Keep visibility in sync with aria-expanded.
+        div {
+            class: "dropdown dropdown-end self-end",
+            class: if dropdown_open { "dropdown-open" },
+            role: "group", "aria-label": "{language_label}",
             button {
                 class: "btn btn-outline btn-sm min-h-11 gap-2 border-base-300 bg-base-100 px-3 font-medium shadow-sm hover:border-primary/45 hover:bg-base-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                 r#type: "button",

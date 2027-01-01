@@ -23,17 +23,43 @@ let
   ];
 in
 {
-  imports = [ inputs.dioxus.devenvModules.default ];
-
   cachix.pull = [ "sagikazarmark-ci" ];
+
+  env = {
+    PLAYWRIGHT_BASE_URL = "http://127.0.0.1:${port}";
+    WEBKIT_EGL_VENDOR = if pkgs.stdenv.isLinux then
+      "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json" else "";
+  };
 
   packages = with pkgs; [
     just
+    actionlint
+    caddy
     cargo-audit
     cargo-deny
     cargo-release
     cargo-watch
   ];
+
+  browsers = {
+    lightpanda = {
+      enable = true;
+      serve.enable = true;
+      serve.protocols = [ "cdp" ];
+    };
+
+    playwright = {
+      enable = true;
+      packageLock = ./e2e/package-lock.json;
+      browsers = [
+        "chromium"
+        "chromium-headless-shell"
+        "firefox"
+        "webkit"
+        "ffmpeg"
+      ];
+    };
+  };
 
   languages.rust = {
     enable = true;
@@ -48,8 +74,7 @@ in
 
   dioxus = {
     enable = true;
-    web.enable = true;
-    lockFile = ./Cargo.lock;
+    cargoLock = ./Cargo.lock;
   };
 
   tasks."web:assets" = {
