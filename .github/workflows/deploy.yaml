@@ -51,9 +51,15 @@ jobs:
           merge-multiple: true
           path: crates/es3-web/dist/public
 
-      - name: Install Cloudflare CLI and Wrangler
+      # cf treats a source index.html beside the configs as a ready-to-ship site.
+      - name: Stage Cloudflare configuration and locked tools separately
         shell: devenv shell -- bash -eo pipefail {0}
-        run: npm ci --prefix crates/es3-web --ignore-scripts --no-audit --no-fund
+        run: |
+          test -s crates/es3-web/dist/public/index.html
+          mkdir .deploy
+          mv crates/es3-web/dist .deploy/
+          cp crates/es3-web/cloudflare.config.ts crates/es3-web/wrangler.config.ts crates/es3-web/package.json crates/es3-web/package-lock.json .deploy/
+          npm ci --prefix .deploy --ignore-scripts --no-audit --no-fund
 
       - name: Require latest stable release at the candidate commit
         if: inputs.target == 'production'
@@ -75,7 +81,7 @@ jobs:
         id: preview
         uses: sagikazarmark/actions/cf-preview@6d191e1739d38281bacf368eb8ebae1664681b22 # v0.2.0
         with:
-          working-directory: crates/es3-web
+          working-directory: .deploy
           shell: devenv shell -- bash -eo pipefail {0}
           preview-name: ${{ github.event_name == 'push' && 'main' || '' }}
           comment: ${{ github.event_name == 'pull_request' }}
@@ -85,6 +91,6 @@ jobs:
         id: production
         uses: sagikazarmark/actions/cf-deploy@6d191e1739d38281bacf368eb8ebae1664681b22 # v0.2.0
         with:
-          working-directory: crates/es3-web
+          working-directory: .deploy
           shell: devenv shell -- bash -eo pipefail {0}
           message: ${{ inputs.sha }}
