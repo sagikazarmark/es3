@@ -16,6 +16,7 @@ let
     root = ./.;
     fileset = lib.fileset.unions [
       ./src # Tailwind scans the RSX classes.
+      ./index.html
       ./style.css
       ./justfile
       ./package.json

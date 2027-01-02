@@ -13,7 +13,7 @@ buildDioxusBundle (projectArgs {
   workspace = ../..;
   src = import ../../nix/source.nix {
     inherit lib;
-    files = [ ./Dioxus.toml ./src ];
+    files = [ ./Dioxus.toml ./index.html ./src ];
   };
   cargoRoot = ".";
   buildAndTestSubdir = "crates/es3-web";
