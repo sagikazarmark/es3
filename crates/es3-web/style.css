@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @plugin "daisyui";
 @source "./src/**/*.{rs,html,css}";
+@source "./index.html";
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -39,3 +40,5 @@
     --noise: 0;
   }
 }
+
+#main:not(:empty) + #splash { display: none; }

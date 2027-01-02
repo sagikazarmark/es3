@@ -10,7 +10,11 @@ use crate::download::{self, DownloadOutcome};
 use crate::model::DownloadFile;
 use crate::session::{self, LoadedDossier};
 
-const STYLE: Asset = asset!("/assets/style.css");
+#[used]
+static STYLE: Asset = asset!(
+    "/assets/style.css",
+    AssetOptions::css().with_static_head(true)
+);
 const EN_US: LanguageIdentifier = langid!("en-US");
 const HU_HU: LanguageIdentifier = langid!("hu-HU");
 const EN_US_FTL: &str = include_str!("locales/en-US.ftl");
@@ -36,7 +40,6 @@ pub fn App() -> Element {
     let language_tag = i18n.language().to_string();
 
     rsx! {
-        document::Stylesheet { href: STYLE }
         main { "data-theme": "light", lang: "{language_tag}", class: "min-h-screen bg-base-200 text-base-content",
             header { class: "border-b border-base-300 bg-base-100",
                 div { class: "mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 lg:flex-row lg:items-start lg:justify-between lg:px-8",
