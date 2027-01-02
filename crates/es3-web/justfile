@@ -31,7 +31,7 @@ deploy *args: install
     mkdir -p dist
     cp -R ../../result/public dist/public
     chmod -R u+w dist/public
-    node_modules/.bin/cf deploy "$@"
+    node_modules/.bin/cf deploy dist/public "$@"
 
 # Test the existing web bundle in the engine selected by CI.
 e2e-production:
