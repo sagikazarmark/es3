@@ -10,7 +10,6 @@ use crate::download::{self, DownloadOutcome};
 use crate::model::DownloadFile;
 use crate::session::{self, LoadedDossier};
 
-const TITLE: &str = "es3 Extractor";
 const STYLE: Asset = asset!("/assets/style.css");
 const EN_US: LanguageIdentifier = langid!("en-US");
 const HU_HU: LanguageIdentifier = langid!("hu-HU");
@@ -37,7 +36,6 @@ pub fn App() -> Element {
     let language_tag = i18n.language().to_string();
 
     rsx! {
-        document::Title { "{TITLE}" }
         document::Stylesheet { href: STYLE }
         main { "data-theme": "light", lang: "{language_tag}", class: "min-h-screen bg-base-200 text-base-content",
             header { class: "border-b border-base-300 bg-base-100",
